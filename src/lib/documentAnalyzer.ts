@@ -134,12 +134,12 @@ export function analyzeDocument(
   }
 
   sectionChecks.push({
-    name: "Zero-Leak PII Protection",
+    name: "PII Redaction (best-effort)",
     status: "pass",
     detail:
       totalRedacted > 0
-        ? `${totalRedacted} sensitive item(s) masked before storage/audit.`
-        : "No raw PII detected in the submitted text.",
+        ? `${totalRedacted} sensitive item(s) masked before hashing; raw text is not stored.`
+        : "No known PII pattern detected; redaction is best-effort, not a guarantee.",
   });
 
   const clamped = Math.max(0, Math.min(100, score));

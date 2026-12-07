@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrInitT3Session, processAndRecordAnalysis } from "@/lib/t3Service";
+import { getOrInitT3Session, isPreviewDid, processAndRecordAnalysis } from "@/lib/t3Service";
 import type { DocumentType } from "@/lib/documentAnalyzer";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +7,10 @@ export const dynamic = "force-dynamic";
 const MAX_TEXT_CHARS = 25000;
 
 export async function POST(req: NextRequest) {
+  const contentLength = Number(req.headers.get("content-length") || 0);
+  if (contentLength > 65_536) {
+    return NextResponse.json({ error: "Request body too large." }, { status: 413 });
+  }
   let body: { did?: unknown; text?: unknown; docType?: unknown };
   try {
     body = (await req.json()) as { did?: unknown; text?: unknown; docType?: unknown };
@@ -18,9 +22,12 @@ export async function POST(req: NextRequest) {
   const clientDid = typeof body.did === "string" ? body.did.trim() : "";
   const did = session.live && session.did ? session.did : clientDid;
 
-  if (!did || !did.startsWith("did:t3n:")) {
+  // Anti-spoofing: in local-preview only server-derived preview IDs are
+  // accepted. A client-supplied real did:t3n:... is never trusted, so nobody
+  // can inflate traction or impersonate another DID without a live session.
+  if (!did || (!session.live && !isPreviewDid(did))) {
     return NextResponse.json(
-      { error: "Connect a valid Terminal 3 DID (did:t3n:...) first." },
+      { error: "Connect a DID session first (live Terminal 3 DID, or a local-preview ID)." },
       { status: 400 }
     );
   }

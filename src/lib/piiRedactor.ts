@@ -16,8 +16,34 @@ const RULES: Array<{
 }> = [
   {
     type: "secret_key",
-    pattern: /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|0x[a-fA-F0-9]{64})\b/g,
+    pattern: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g,
     replacement: "[REDACTED_SECRET]",
+  },
+  {
+    type: "secret_key",
+    pattern: /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|0x[a-fA-F0-9]{64})\b/g,
+    replacement: "[REDACTED_SECRET]",
+  },
+  {
+    type: "secret_key",
+    pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/gi,
+    replacement: "Bearer [REDACTED_SECRET]",
+  },
+  {
+    type: "secret_key",
+    pattern: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+    replacement: "[REDACTED_SECRET]",
+  },
+  {
+    type: "secret_key",
+    pattern: /\b(?:password|passwd|api[_-]?key|secret|token)\s*[:=]\s*\S+/gi,
+    replacement: "[REDACTED_SECRET]",
+  },
+  {
+    type: "id_number",
+    // Grouped payment-card style numbers (13-19 digits with spaces/dashes)
+    pattern: /\b(?:\d{4}[ -]){3}\d{4}\b|\b\d{4}[ -]\d{6}[ -]\d{5}\b/g,
+    replacement: "[REDACTED_ID]",
   },
   {
     type: "email",

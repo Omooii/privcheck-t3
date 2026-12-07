@@ -78,17 +78,34 @@ test("processAndRecordAnalysis keeps live T3 credits separate from local preview
     did: did2,
     text: "Between Client and Vendor. Payment $500 USD. Term 14 days termination. Confidentiality clause included for both parties.",
     docType: "document",
-    t3Session: { live: true, mode: "t3-live-sandbox", did: did2, address: "0x123", reason: "live" },
+    t3Session: { live: true, mode: "t3-live-testnet", did: did2, address: "0x123", reason: "live" },
     ledgerOverride: ledger,
   });
 
   assert.equal(ledger.totals.uniqueDidCount, 2);
   assert.equal(ledger.totals.localPreviewRuns, 1);
-  assert.equal(ledger.totals.liveT3CreditsConsumed, 1);
+  // A live session alone does not prove a credit was spent: claim 0 until
+  // consumption is measured via the SDK usage/balance reads.
+  assert.equal(ledger.totals.liveT3CreditsConsumed, 0);
   assert.equal(ledger.totals.documentsAnalyzed, 2);
   assert.equal(verifyAuditChain(ledger.auditEvents), true);
 
   // Tampering breaks the chain
   ledger.auditEvents[0].score = 99;
   assert.equal(verifyAuditChain(ledger.auditEvents), false);
+});
+
+test("redactPii masks grouped card numbers, bearer tokens, JWTs and PEM keys", () => {
+  const sample = [
+    "Card 4111 1111 1111 1111",
+    "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
+    "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123",
+    "-----BEGIN PRIVATE KEY-----\nMIIBfakekeymaterial\n-----END PRIVATE KEY-----",
+    "password=hunter2secret",
+  ].join("\n");
+  const res = redactPii(sample);
+  for (const leaked of ["4111", "abcdefghijklmnopqrstuvwxyz012345", "eyJhbGciOiJIUzI1NiJ9", "MIIBfakekeymaterial", "hunter2secret"]) {
+    assert.equal(res.redactedText.includes(leaked), false, `leaked: ${leaked}`);
+  }
+  assert.ok(res.totalRedacted >= 5);
 });

@@ -1,21 +1,65 @@
-# PrivCheck AI × Terminal 3
+# PrivCheck × Terminal 3
 
-**PrivCheck AI** is a Next.js + TypeScript web application built for the [Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant).
+**PrivCheck** is a Next.js + TypeScript web app built for the
+[Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant)
+(submission deadline **24 Dec 2026, 22:59 WIB**).
 
-It gives everyday users a **Private AI Document & Resume Checker** that automatically masks sensitive PII (emails, phone numbers, ID numbers, street addresses, and API/private keys) before scoring, while binding every check to a **Terminal 3 DID (`did:t3n`)** and a tamper-evident **SHA-256 audit chain**.
+It is a **private document & resume checker**: known PII patterns are masked
+before scoring, every check is recorded in a tamper-evident SHA-256 audit
+chain, and checks bind to a **Terminal 3 DID (`did:t3n`)** when a live
+Terminal 3 session is configured.
+
+## Honest status
+
+- **Live Terminal 3 is not yet proven in this repo.** The server can
+  authenticate with `@terminal3/t3n-sdk` when the account owner sets
+  `T3N_API_KEY` in the deployment environment, but no live run, credit
+  consumption, or dashboard traction has been verified yet.
+- **Local-preview mode** (no key configured) issues deterministic preview
+  pseudonyms (`did:t3n:preview-…`). These are **not** Terminal 3 identities,
+  earn **no** live credits, and are always labeled `local-preview` in the UI,
+  API, and audit events.
+- **Credits are never fabricated.** Authenticating a session does not by
+  itself prove a credit was spent, and this app makes no credit-spending SDK
+  call per analysis, so verified live credits are reported as `0` until
+  consumption is measured through the SDK usage/balance reads.
+- **Scoring is deterministic and rule-based.** No external AI/LLM model is
+  called; document text never leaves this server.
+- **PII redaction is best-effort pattern matching**, not a guarantee. Raw
+  document text is not stored — only the hash of the redacted text, score,
+  redaction counts, DID/preview ID, mode, and timestamp enter the ledger.
+  Names and unusual identifier formats may not be masked, so do not paste
+  documents you would not trust to a pattern filter.
 
 ## Features
 
-- **Terminal 3 DID Login (`/api/t3/session`)**: Uses `@terminal3/t3n-sdk` (`T3nClient`, WASM component, trusted manifest verification) when `T3N_API_KEY` is configured, and falls back to an explicitly labeled `local-preview` mode when no key is set.
-- **Zero-Leak PII Redaction (`src/lib/piiRedactor.ts`)**: Masks emails, phone numbers, 16-digit IDs, street addresses, and secret tokens before analysis or audit hashing.
-- **Resume & Contract Scoring (`src/lib/documentAnalyzer.ts`)**: Evaluates structure, quantified metrics, action verbs, skills, or contract clauses (0–100 score + grade + actionable fixes).
-- **Judge Traction & Credit Telemetry (`/api/analytics`, `/api/audit/verify`)**: Tracks unique `did:t3n` users, live T3 credits consumed (counted strictly when live T3 SDK is active), local preview runs, PII items redacted, and full SHA-256 chain verification.
+- **Terminal 3 session (`POST /api/t3/session`)** — server-side SDK
+  handshake/authenticate with trust-anchor verification when `T3N_API_KEY`
+  is set (default environment `testnet`); otherwise an explicitly labeled
+  local-preview pseudonym. The key never reaches the browser.
+- **Anti-spoofing** — in local-preview, `/api/analyze` only accepts
+  server-derived preview IDs. A client-supplied real `did:t3n:…` is never
+  trusted, so traction cannot be inflated and another DID cannot be
+  impersonated without a live session.
+- **PII redaction (`src/lib/piiRedactor.ts`)** — emails, phone numbers,
+  16-digit IDs, grouped payment-card numbers, street addresses, PEM private
+  keys, bearer tokens, JWTs, `password=`/`api_key=` assignments, and common
+  secret-key formats.
+- **Resume & contract scoring (`src/lib/documentAnalyzer.ts`)** — structure,
+  quantified metrics, action verbs, skills, or contract clauses
+  (0–100 score + grade + actionable fixes), in English and Indonesian cues.
+- **Traction & audit telemetry (`GET /api/analytics`,
+  `GET /api/audit/verify`, `GET /api/health`)** — unique DID/preview users,
+  verified live credits (separate from local-preview runs), PII items
+  redacted, and full SHA-256 chain verification. The ledger is written
+  atomically; a corrupt ledger fails loudly instead of silently resetting
+  the chain.
 
-## Quick Start
+## Quick start
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env   # leave T3N_API_KEY empty for local-preview
 npm run typecheck
 npm test
 npm run build
@@ -26,7 +70,32 @@ Open `http://localhost:3000`.
 
 ## Deployment
 
-Deploy with the included `Dockerfile` on Render, Railway, or Fly.io with a persistent volume mounted at `/app/data` and `T3N_API_KEY` set from `https://www.terminal3.io/claim-page`.
+Deploy with the included `Dockerfile` (Render, Railway, Fly.io, …) with a
+persistent volume mounted at `/app/data`. Set `T3N_API_KEY` only in the
+host's secret environment — never in code, chat, or the browser — and set a
+long random `PRIVCHECK_PREVIEW_SALT`. `.dockerignore` keeps `.env` files,
+`node_modules`, and local data out of the image; the container runs as the
+non-root `node` user.
+
+## Remaining manual steps before submission
+
+1. Account owner sets `T3N_API_KEY` in the deployment secret store and
+   verifies one live testnet session end to end (health shows
+   `t3Live: true` with the expected DID).
+2. Measure real credit consumption via the SDK usage/balance reads and only
+   then report live credits; collect genuine unique-DID traction.
+3. Record the demo video (live session, redaction, scoring, audit-chain
+   verification) and deploy a public URL for judges.
+4. Submit on DoraHacks before 24 Dec 2026, 22:59 WIB.
+
+## Suggested GitHub About
+
+> PrivCheck — private document & resume checker: best-effort PII redaction,
+> deterministic scoring, Terminal 3 DID sessions, SHA-256 audit chain.
+> Local-preview runs never count as live credits.
+
+Topics: `terminal-3`, `did`, `privacy`, `pii-redaction`, `nextjs`,
+`typescript`, `hackathon`, `web3`.
 
 ## License
 

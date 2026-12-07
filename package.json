@@ -1,7 +1,7 @@
 {
   "name": "privcheck-t3",
   "version": "1.0.0",
-  "description": "PrivCheck AI — Private AI Document & Resume Checker powered by Terminal 3 DID, PII redaction, and verifiable credit telemetry.",
+  "description": "PrivCheck \u2014 private document & resume checker with best-effort PII redaction, deterministic scoring, Terminal 3 DID session support, and a SHA-256 audit chain. Local-preview runs never count as live credits.",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -22,5 +22,8 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

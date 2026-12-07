@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { redactPii, type RedactionSummary } from "./piiRedactor";
@@ -7,7 +7,7 @@ import { analyzeDocument, type AnalysisResult, type DocumentType } from "./docum
 
 export interface DidRecord {
   did: string;
-  mode: "t3-live-sandbox" | "t3-live-production" | "local-preview";
+  mode: "t3-live-testnet" | "t3-live-sandbox" | "t3-live-production" | "local-preview";
   firstSeen: string;
   lastSeen: string;
   liveT3CreditsConsumed: number;
@@ -19,7 +19,7 @@ export interface DidRecord {
 export interface AuditEvent {
   protocol: "PrivCheck-T3-v1";
   did: string;
-  mode: "t3-live-sandbox" | "t3-live-production" | "local-preview";
+  mode: "t3-live-testnet" | "t3-live-sandbox" | "t3-live-production" | "local-preview";
   docType: DocumentType;
   documentSha256: string;
   score: number;
@@ -48,7 +48,7 @@ export interface TractionLedger {
 
 export interface T3SessionInfo {
   live: boolean;
-  mode: "t3-live-sandbox" | "t3-live-production" | "local-preview";
+  mode: "t3-live-testnet" | "t3-live-sandbox" | "t3-live-production" | "local-preview";
   did: string | null;
   address: string | null;
   reason: string;
@@ -81,7 +81,11 @@ export function loadLedger(ledgerPath = getLedgerPath()): TractionLedger {
   if (!existsSync(ledgerPath)) {
     return createEmptyLedger();
   }
-  return JSON.parse(readFileSync(ledgerPath, "utf8")) as TractionLedger;
+  const parsed = JSON.parse(readFileSync(ledgerPath, "utf8")) as Partial<TractionLedger>;
+  if (!parsed || typeof parsed !== "object" || !parsed.uniqueDids || !Array.isArray(parsed.auditEvents) || !parsed.totals) {
+    throw new Error("Traction ledger is corrupt; refusing to silently reset the audit chain.");
+  }
+  return parsed as TractionLedger;
 }
 
 export function saveLedger(ledger: TractionLedger, ledgerPath = getLedgerPath()): void {
@@ -89,17 +93,25 @@ export function saveLedger(ledger: TractionLedger, ledgerPath = getLedgerPath())
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
   }
-  writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2));
+  const tmpPath = `${ledgerPath}.tmp`;
+  writeFileSync(tmpPath, JSON.stringify(ledger, null, 2), { mode: 0o600 });
+  renameSync(tmpPath, ledgerPath);
 }
 
 let cachedSession: T3SessionInfo | null = null;
+let cachedSessionAt = 0;
+const FAILED_SESSION_TTL_MS = 60_000;
 
 export async function getOrInitT3Session(): Promise<T3SessionInfo> {
-  if (cachedSession) return cachedSession;
+  if (cachedSession && (cachedSession.live || Date.now() - cachedSessionAt < FAILED_SESSION_TTL_MS)) {
+    return cachedSession;
+  }
 
   const privateKey = process.env.T3N_API_KEY || process.env.T3N_DEMO_KEY;
-  const envName = process.env.T3N_ENV === "production" ? "production" : "sandbox";
-  const mode = envName === "production" ? "t3-live-production" : "t3-live-sandbox";
+  const envName =
+    process.env.T3N_ENV === "production" ? "production" : process.env.T3N_ENV === "sandbox" ? "sandbox" : "testnet";
+  const mode =
+    envName === "production" ? "t3-live-production" : envName === "sandbox" ? "t3-live-sandbox" : "t3-live-testnet";
 
   if (!privateKey) {
     cachedSession = {
@@ -109,6 +121,7 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
       address: null,
       reason: "T3N_API_KEY not configured; running local DID preview & deterministic PII audit mode.",
     };
+    cachedSessionAt = Date.now();
     return cachedSession;
   }
 
@@ -149,6 +162,7 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
       address,
       reason: `Connected to Terminal 3 (${envName})`,
     };
+    cachedSessionAt = Date.now();
     return cachedSession;
   } catch (err) {
     cachedSession = {
@@ -156,14 +170,25 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
       mode: "local-preview",
       did: null,
       address: null,
-      reason: err instanceof Error ? err.message : "Failed to initialize Terminal 3 SDK",
+      // Never leak SDK/internal error detail (or key material) to clients.
+      reason: "Terminal 3 live session unavailable; running local-preview mode.",
     };
+    console.error("Terminal 3 session init failed:", err instanceof Error ? err.name : "unknown error");
+    cachedSessionAt = Date.now();
     return cachedSession;
   }
 }
 
 export function derivePreviewDid(handle: string): string {
-  return `did:t3n:preview-${sha256Hex(handle.trim().toLowerCase()).slice(0, 32)}`;
+  // Preview IDs are deterministic pseudonyms, NOT Terminal 3 identities.
+  // Set PRIVCHECK_PREVIEW_SALT on the server so handles cannot be
+  // dictionary-checked against a public hash.
+  const salt = process.env.PRIVCHECK_PREVIEW_SALT || "privcheck-preview-v1";
+  return `did:t3n:preview-${sha256Hex(`${salt}:${handle.trim().toLowerCase()}`).slice(0, 32)}`;
+}
+
+export function isPreviewDid(did: string): boolean {
+  return /^did:t3n:preview-[a-f0-9]{32}$/.test(did);
 }
 
 export function processAndRecordAnalysis(params: {
@@ -192,7 +217,10 @@ export function processAndRecordAnalysis(params: {
   const nonce = randomBytes(16).toString("hex");
   const timestamp = new Date().toISOString();
   const documentSha256 = sha256Hex(redaction.redactedText);
-  const liveT3CreditsUsed = t3Session.live ? 1 : 0;
+  // Honest telemetry: authenticating a live session does not by itself prove
+  // a credit was consumed for this analysis, and no credit-spending SDK call
+  // is made here. Claim 0 until consumption is measured via getUsage/getBalance.
+  const liveT3CreditsUsed = 0;
 
   const corePayload = {
     protocol: "PrivCheck-T3-v1" as const,
@@ -237,8 +265,8 @@ export function processAndRecordAnalysis(params: {
   record.documentsAnalyzed += 1;
   record.totalPiiRedacted += redaction.totalRedacted;
   if (t3Session.live) {
-    record.liveT3CreditsConsumed += 1;
-    ledger.totals.liveT3CreditsConsumed += 1;
+    record.liveT3CreditsConsumed += liveT3CreditsUsed;
+    ledger.totals.liveT3CreditsConsumed += liveT3CreditsUsed;
   } else {
     record.localPreviewRuns += 1;
     ledger.totals.localPreviewRuns += 1;
