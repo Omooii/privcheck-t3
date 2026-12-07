@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getOrInitT3Session } from "@/lib/t3Service";
+import { getLedgerPersistence, getOrInitT3Session } from "@/lib/t3Service";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,7 @@ export async function GET() {
     t3Live: session.live,
     t3Mode: session.mode,
     t3Did: session.did,
+    ledgerPersistence: getLedgerPersistence(),
     note: session.reason,
   });
 }

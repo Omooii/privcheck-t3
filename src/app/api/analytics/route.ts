@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadLedger, verifyAuditChain } from "@/lib/t3Service";
+import { getLedgerPersistence, loadLedger, verifyAuditChain } from "@/lib/t3Service";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export async function GET() {
 
   return NextResponse.json({
     totals: ledger.totals,
+    ledgerPersistence: getLedgerPersistence(),
     chainValid,
     uniqueDids,
     recentEvents,

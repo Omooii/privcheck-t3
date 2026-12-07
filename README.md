@@ -70,10 +70,35 @@ Open `http://localhost:3000`.
 
 ## Deployment
 
-Deploy with the included `Dockerfile` (Render, Railway, Fly.io, …) with a
-persistent volume mounted at `/app/data`. Set `T3N_API_KEY` only in the
-host's secret environment — never in code, chat, or the browser — and set a
-long random `PRIVCHECK_PREVIEW_SALT`. `.dockerignore` keeps `.env` files,
+### Cloudflare Workers (free path prepared)
+
+This repo includes `wrangler.jsonc` and `open-next.config.ts` for the
+OpenNext Cloudflare adapter. After the account owner logs in to Cloudflare
+and connects this GitHub repository to Workers Builds (or runs Wrangler
+locally), use:
+
+```bash
+npm run cf:build
+npm run cf:deploy
+```
+
+`wrangler.jsonc` sets only non-secret vars (`T3N_ENV=testnet` and
+`PRIVCHECK_LEDGER_MODE=memory`). The account owner must add
+`T3N_API_KEY` and a long random `PRIVCHECK_PREVIEW_SALT` as Cloudflare
+secrets in the dashboard/Wrangler secret flow — never in code, chat, or
+the browser.
+
+Workers has no durable project filesystem for this app, so the traction
+ledger is explicitly **memory-ephemeral** there: analytics/audit data can
+reset when the isolate restarts and must not be presented as durable
+traction. Health/analytics expose `ledgerPersistence` so this is visible.
+
+### Docker / persistent host
+
+Deploy with the included `Dockerfile` with a persistent volume mounted at
+`/app/data` when durable ledger storage is required. Set `T3N_API_KEY`
+only in the host's secret environment and set a long random
+`PRIVCHECK_PREVIEW_SALT`. `.dockerignore` keeps `.env` files,
 `node_modules`, and local data out of the image; the container runs as the
 non-root `node` user.
 

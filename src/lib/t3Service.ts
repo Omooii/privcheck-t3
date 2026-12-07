@@ -58,6 +58,18 @@ function getLedgerPath(): string {
   return process.env.LEDGER_PATH || join(process.cwd(), "data", "traction-ledger.json");
 }
 
+let memoryLedger: TractionLedger | null = null;
+let ledgerPersistence: "filesystem" | "memory-ephemeral" =
+  process.env.PRIVCHECK_LEDGER_MODE === "memory" ? "memory-ephemeral" : "filesystem";
+
+export function getLedgerPersistence(): "filesystem" | "memory-ephemeral" {
+  return ledgerPersistence;
+}
+
+function useMemoryLedger(): boolean {
+  return ledgerPersistence === "memory-ephemeral";
+}
+
 export function sha256Hex(input: unknown): string {
   const serialized = typeof input === "string" ? input : JSON.stringify(input);
   return createHash("sha256").update(serialized).digest("hex");
@@ -77,25 +89,61 @@ export function createEmptyLedger(): TractionLedger {
   };
 }
 
-export function loadLedger(ledgerPath = getLedgerPath()): TractionLedger {
-  if (!existsSync(ledgerPath)) {
-    return createEmptyLedger();
+export function loadLedger(ledgerPath?: string): TractionLedger {
+  if (!ledgerPath && useMemoryLedger()) {
+    memoryLedger ??= createEmptyLedger();
+    return memoryLedger;
   }
-  const parsed = JSON.parse(readFileSync(ledgerPath, "utf8")) as Partial<TractionLedger>;
-  if (!parsed || typeof parsed !== "object" || !parsed.uniqueDids || !Array.isArray(parsed.auditEvents) || !parsed.totals) {
-    throw new Error("Traction ledger is corrupt; refusing to silently reset the audit chain.");
+  const resolvedPath = ledgerPath || getLedgerPath();
+  try {
+    if (!existsSync(resolvedPath)) {
+      return createEmptyLedger();
+    }
+    const parsed = JSON.parse(readFileSync(resolvedPath, "utf8")) as Partial<TractionLedger>;
+    if (!parsed || typeof parsed !== "object" || !parsed.uniqueDids || !Array.isArray(parsed.auditEvents) || !parsed.totals) {
+      throw new Error("Traction ledger is corrupt; refusing to silently reset the audit chain.");
+    }
+    return parsed as TractionLedger;
+  } catch (err) {
+    // Serverless runtimes (Cloudflare Workers/Vercel) may not provide a
+    // writable project filesystem. Only fall back for the default path;
+    // an explicitly configured LEDGER_PATH must fail loudly if unusable.
+    if (
+      !ledgerPath &&
+      !process.env.LEDGER_PATH &&
+      !(err instanceof SyntaxError) &&
+      !(err instanceof Error && err.message.includes("ledger is corrupt"))
+    ) {
+      ledgerPersistence = "memory-ephemeral";
+      memoryLedger ??= createEmptyLedger();
+      return memoryLedger;
+    }
+    throw err;
   }
-  return parsed as TractionLedger;
 }
 
-export function saveLedger(ledger: TractionLedger, ledgerPath = getLedgerPath()): void {
-  const dir = dirname(ledgerPath);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+export function saveLedger(ledger: TractionLedger, ledgerPath?: string): void {
+  if (!ledgerPath && useMemoryLedger()) {
+    memoryLedger = ledger;
+    return;
   }
-  const tmpPath = `${ledgerPath}.tmp`;
-  writeFileSync(tmpPath, JSON.stringify(ledger, null, 2), { mode: 0o600 });
-  renameSync(tmpPath, ledgerPath);
+  const resolvedPath = ledgerPath || getLedgerPath();
+  try {
+    const dir = dirname(resolvedPath);
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+    }
+    const tmpPath = `${resolvedPath}.tmp`;
+    writeFileSync(tmpPath, JSON.stringify(ledger, null, 2), { mode: 0o600 });
+    renameSync(tmpPath, resolvedPath);
+  } catch (err) {
+    if (!ledgerPath && !process.env.LEDGER_PATH) {
+      ledgerPersistence = "memory-ephemeral";
+      memoryLedger = ledger;
+      return;
+    }
+    throw err;
+  }
 }
 
 let cachedSession: T3SessionInfo | null = null;

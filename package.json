@@ -1,7 +1,7 @@
 {
   "name": "privcheck-t3",
   "version": "1.0.0",
-  "description": "PrivCheck \u2014 private document & resume checker with best-effort PII redaction, deterministic scoring, Terminal 3 DID session support, and a SHA-256 audit chain. Local-preview runs never count as live credits.",
+  "description": "PrivCheck — private document & resume checker with best-effort PII redaction, deterministic scoring, Terminal 3 DID session support, and a SHA-256 audit chain. Local-preview runs never count as live credits.",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -9,7 +9,10 @@
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/privcheck.test.mjs"
+    "test": "node --test test/privcheck.test.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@terminal3/t3n-sdk": "^5.45.0",
@@ -18,10 +21,12 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.14.9",
     "@types/node": "^20.17.10",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "wrangler": "^4.171.1"
   },
   "engines": {
     "node": ">=20"

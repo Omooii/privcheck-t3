@@ -6,3 +6,8 @@ data/
 .env.local
 *.log
 *.tsbuildinfo
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example

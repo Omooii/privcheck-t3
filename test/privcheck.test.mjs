@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
+process.env.PRIVCHECK_LEDGER_MODE = "memory";
 const root = new URL("..", import.meta.url).pathname;
 const distDir = join(root, ".test-dist");
 
@@ -30,6 +31,8 @@ const { analyzeDocument } = await import(join(distDir, "documentAnalyzer.js"));
 const {
   createEmptyLedger,
   derivePreviewDid,
+  getLedgerPersistence,
+  loadLedger,
   processAndRecordAnalysis,
   verifyAuditChain,
 } = await import(join(distDir, "t3Service.js"));
@@ -108,4 +111,17 @@ test("redactPii masks grouped card numbers, bearer tokens, JWTs and PEM keys", (
     assert.equal(res.redactedText.includes(leaked), false, `leaked: ${leaked}`);
   }
   assert.ok(res.totalRedacted >= 5);
+});
+
+test("memory ledger mode supports serverless runtimes without claiming persistence", () => {
+  const did = derivePreviewDid("serverless@example.com");
+  processAndRecordAnalysis({
+    did,
+    text: "Experience: Engineer. Built TypeScript service reducing latency by 30% for 1000 users. Skills: TypeScript, Node.",
+    docType: "resume",
+    t3Session: { live: false, mode: "local-preview", did: null, address: null, reason: "local" },
+  });
+  assert.equal(getLedgerPersistence(), "memory-ephemeral");
+  assert.equal(loadLedger().totals.documentsAnalyzed, 1);
+  assert.equal(verifyAuditChain(loadLedger().auditEvents), true);
 });
