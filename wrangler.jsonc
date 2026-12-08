@@ -12,6 +12,6 @@
   "name": "privcheck-t3",
   "vars": {
     "PRIVCHECK_LEDGER_MODE": "memory",
-    "T3N_ENV": "testnet"
+    "T3N_ENV": "sandbox"
   }
 }

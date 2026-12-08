@@ -146,6 +146,19 @@ export function saveLedger(ledger: TractionLedger, ledgerPath?: string): void {
   }
 }
 
+/**
+ * The SDK expects an Ethereum private key as 0x-prefixed hex. Accept the
+ * same key pasted without the prefix or with surrounding whitespace/quotes
+ * (common when copying into a dashboard secret field). Returns null for
+ * anything that is not exactly 32 bytes of hex; never logs the value.
+ */
+export function normalizeT3PrivateKey(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/^["']|["']$/g, "").trim();
+  const hex = cleaned.startsWith("0x") || cleaned.startsWith("0X") ? cleaned.slice(2) : cleaned;
+  return /^[0-9a-fA-F]{64}$/.test(hex) ? `0x${hex.toLowerCase()}` : null;
+}
+
 let cachedSession: T3SessionInfo | null = null;
 let cachedSessionAt = 0;
 const FAILED_SESSION_TTL_MS = 60_000;
@@ -155,9 +168,11 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
     return cachedSession;
   }
 
-  const privateKey = process.env.T3N_API_KEY || process.env.T3N_DEMO_KEY;
-  const envName =
-    process.env.T3N_ENV === "production" ? "production" : process.env.T3N_ENV === "sandbox" ? "sandbox" : "testnet";
+  const rawKey = process.env.T3N_API_KEY || process.env.T3N_DEMO_KEY;
+  const privateKey = normalizeT3PrivateKey(rawKey);
+  // SDK README: "sandbox" is the public test network (same node URL as the
+  // legacy "testnet" alias). Default to sandbox; only production opts out.
+  const envName = process.env.T3N_ENV === "production" ? "production" : "sandbox";
   const mode =
     envName === "production" ? "t3-live-production" : envName === "sandbox" ? "t3-live-sandbox" : "t3-live-testnet";
 
@@ -167,12 +182,17 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
       mode: "local-preview",
       did: null,
       address: null,
-      reason: "T3N_API_KEY not configured; running local DID preview & deterministic PII audit mode.",
+      reason: rawKey
+        ? "Terminal 3 live session unavailable (stage:key-format); running local-preview mode."
+        : "T3N_API_KEY not configured; running local DID preview & deterministic PII audit mode.",
     };
     cachedSessionAt = Date.now();
     return cachedSession;
   }
 
+  // Safe diagnostic: only the failing stage name is ever surfaced, never
+  // SDK error text, URLs, or key material.
+  let stage = "sdk-import";
   try {
     const {
       T3nClient,
@@ -184,8 +204,11 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
       setEnvironment,
     } = await import("@terminal3/t3n-sdk");
     setEnvironment(envName);
+    stage = "wasm-load";
     const wasmComponent = await loadWasmComponent();
+    stage = "manifest-fetch";
     const trustAnchor = await fetchTrustedManifest(envName);
+    stage = "key-address";
     const address = eth_get_address(privateKey);
 
     const client = new T3nClient({
@@ -196,7 +219,9 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
       },
     });
 
+    stage = "handshake";
     await client.handshake();
+    stage = "authenticate";
     const authResult = await client.authenticate(createEthAuthInput(address));
     const didStr =
       typeof authResult === "string"
@@ -219,9 +244,13 @@ export async function getOrInitT3Session(): Promise<T3SessionInfo> {
       did: null,
       address: null,
       // Never leak SDK/internal error detail (or key material) to clients.
-      reason: "Terminal 3 live session unavailable; running local-preview mode.",
+      reason: `Terminal 3 live session unavailable (stage:${stage}); running local-preview mode.`,
     };
-    console.error("Terminal 3 session init failed:", err instanceof Error ? err.name : "unknown error");
+    console.error(
+      "Terminal 3 session init failed at stage:",
+      stage,
+      err instanceof Error ? err.name : "unknown error",
+    );
     cachedSessionAt = Date.now();
     return cachedSession;
   }

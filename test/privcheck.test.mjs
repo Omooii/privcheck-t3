@@ -33,6 +33,7 @@ const {
   derivePreviewDid,
   getLedgerPersistence,
   loadLedger,
+  normalizeT3PrivateKey,
   processAndRecordAnalysis,
   verifyAuditChain,
 } = await import(join(distDir, "t3Service.js"));
@@ -111,6 +112,16 @@ test("redactPii masks grouped card numbers, bearer tokens, JWTs and PEM keys", (
     assert.equal(res.redactedText.includes(leaked), false, `leaked: ${leaked}`);
   }
   assert.ok(res.totalRedacted >= 5);
+});
+
+test("normalizeT3PrivateKey accepts pasted key variants and rejects malformed values", () => {
+  const hex = "ab".repeat(32);
+  assert.equal(normalizeT3PrivateKey(`0x${hex}`), `0x${hex}`);
+  assert.equal(normalizeT3PrivateKey(hex.toUpperCase()), `0x${hex}`);
+  assert.equal(normalizeT3PrivateKey(`  "0x${hex}"\n`), `0x${hex}`);
+  assert.equal(normalizeT3PrivateKey("not-a-key"), null);
+  assert.equal(normalizeT3PrivateKey("0x1234"), null);
+  assert.equal(normalizeT3PrivateKey(undefined), null);
 });
 
 test("memory ledger mode supports serverless runtimes without claiming persistence", () => {

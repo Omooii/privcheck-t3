@@ -35,7 +35,7 @@ Terminal 3 session is configured.
 
 - **Terminal 3 session (`POST /api/t3/session`)** — server-side SDK
   handshake/authenticate with trust-anchor verification when `T3N_API_KEY`
-  is set (default environment `testnet`); otherwise an explicitly labeled
+  is set (default environment `sandbox`, the public test network); otherwise an explicitly labeled
   local-preview pseudonym. The key never reaches the browser.
 - **Anti-spoofing** — in local-preview, `/api/analyze` only accepts
   server-derived preview IDs. A client-supplied real `did:t3n:…` is never
@@ -82,11 +82,19 @@ npm run cf:build
 npm run cf:deploy
 ```
 
-`wrangler.jsonc` sets only non-secret vars (`T3N_ENV=testnet` and
+`wrangler.jsonc` sets only non-secret vars (`T3N_ENV=sandbox` and
 `PRIVCHECK_LEDGER_MODE=memory`). The account owner must add
 `T3N_API_KEY` and a long random `PRIVCHECK_PREVIEW_SALT` as Cloudflare
 secrets in the dashboard/Wrangler secret flow — never in code, chat, or
 the browser.
+
+Known limitation (verified 8 Dec 2026): the Terminal 3 SDK loads its
+WASM component via dynamic `WebAssembly.compile`, which Cloudflare Workers
+disallows ("Wasm code generation disallowed by embedder"), so on Workers
+health reports `stage:wasm-load` and the app stays in honest local-preview
+mode even with the secret set. Run the live session on a Node.js host
+(e.g. the Docker image below or a Node serverless deployment) until the
+SDK supports precompiled WASM modules.
 
 Workers has no durable project filesystem for this app, so the traction
 ledger is explicitly **memory-ephemeral** there: analytics/audit data can
@@ -105,7 +113,7 @@ non-root `node` user.
 ## Remaining manual steps before submission
 
 1. Account owner sets `T3N_API_KEY` in the deployment secret store and
-   verifies one live testnet session end to end (health shows
+   verifies one live sandbox session end to end (health shows
    `t3Live: true` with the expected DID).
 2. Measure real credit consumption via the SDK usage/balance reads and only
    then report live credits; collect genuine unique-DID traction.
