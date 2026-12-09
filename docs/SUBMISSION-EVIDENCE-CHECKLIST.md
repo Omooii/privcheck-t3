@@ -47,9 +47,8 @@ is not presented as a standalone traction product.
       `ledgerPersistence` — reported exactly as shown.
 - [ ] `/api/audit/verify` capture: `chainValid:true`,
       `chainVerification:"full"`, event count as shown.
-- [ ] Demo video recorded from the real deployment (script:
-      [DEMO-SCRIPT.md](./DEMO-SCRIPT.md)); state on camera whether the
-      session shown is live sandbox or local-preview.
+- [x] Demo video uploaded (English narration/text, public description
+      verified 9 Dec 2026): https://youtube.com/shorts/ZBNpD_WfZ70
 - [ ] Repo README/About match the deployed state at submit time
       (update the honest-status section if `t3Live:true` is proven;
       leave it as-is if not).
@@ -85,5 +84,5 @@ is not presented as a standalone traction product.
 3. CI workflow push blocked by GitHub App workflow permission; optional
    manual add via GitHub web UI by Tatang, otherwise submit without CI
    claims.
-4. Demo video + DoraHacks submit remain manual, after the health check
-   result is known so the narration matches reality.
+4. Demo video uploaded; DoraHacks submit remains manual after Tatang
+   approves the final text.

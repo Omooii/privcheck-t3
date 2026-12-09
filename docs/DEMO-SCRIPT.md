@@ -1,5 +1,7 @@
 # PrivCheck — demo script (supporting demo inside AgentPay)
 
+Published demo video: https://youtube.com/shorts/ZBNpD_WfZ70
+
 Format: Tatang presenter inset + real screen, simple English narration,
 short takes, Indonesian meaning under each line. No fake lip-sync.
 Length: 60–90 seconds. Record from the **live AgentPay deployment**

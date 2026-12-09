@@ -9,7 +9,8 @@ traction product.
 
 Deploy steps: [docs/DEPLOY-VERCEL-DOCKER.md](./docs/DEPLOY-VERCEL-DOCKER.md) ·
 Evidence checklist: [docs/SUBMISSION-EVIDENCE-CHECKLIST.md](./docs/SUBMISSION-EVIDENCE-CHECKLIST.md) ·
-Demo script: [docs/DEMO-SCRIPT.md](./docs/DEMO-SCRIPT.md)
+Demo script: [docs/DEMO-SCRIPT.md](./docs/DEMO-SCRIPT.md) ·
+Demo video: https://youtube.com/shorts/ZBNpD_WfZ70
 
 It is a **private document & resume checker**: known PII patterns are masked
 before scoring, every check is recorded in a tamper-evident SHA-256 audit
@@ -184,8 +185,8 @@ full `t3Live:true` verification checklist are in
 2. Only report credits consumed if a future credit-spending call is
    measured end to end (delta charge entry). No unique-DID traction
    claim (one service DID; preview pseudonyms are not identities).
-3. Record/approve the demo video from the real AgentPay deployment
-   ([docs/DEMO-SCRIPT.md](./docs/DEMO-SCRIPT.md)).
+3. ~~Record/approve the demo video~~ — uploaded (English narration/text):
+   https://youtube.com/shorts/ZBNpD_WfZ70
 4. Complete [docs/SUBMISSION-EVIDENCE-CHECKLIST.md](./docs/SUBMISSION-EVIDENCE-CHECKLIST.md)
    and submit on DoraHacks before 24 Dec 2026, 22:59 WIB. Note: the CI
    workflow (`.github/workflows/ci.yml`) exists locally but is not yet on
