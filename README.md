@@ -1,8 +1,15 @@
 # PrivCheck × Terminal 3
 
-**PrivCheck** is a Next.js + TypeScript web app built for the
+**AgentPay is the main product; PrivCheck is its supporting demo** for the
 [Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant)
-(submission deadline **24 Dec 2026, 22:59 WIB**).
+(submission deadline **24 Dec 2026, 22:59 WIB**). PrivCheck is a
+Next.js + TypeScript web app showing the Terminal 3 identity/privacy
+layer inside the AgentPay story — it is not presented as a standalone
+traction product.
+
+Deploy steps: [docs/DEPLOY-VERCEL-DOCKER.md](./docs/DEPLOY-VERCEL-DOCKER.md) ·
+Evidence checklist: [docs/SUBMISSION-EVIDENCE-CHECKLIST.md](./docs/SUBMISSION-EVIDENCE-CHECKLIST.md) ·
+Demo script: [docs/DEMO-SCRIPT.md](./docs/DEMO-SCRIPT.md)
 
 It is a **private document & resume checker**: known PII patterns are masked
 before scoring, every check is recorded in a tamper-evident SHA-256 audit
@@ -114,7 +121,7 @@ npm run cf:deploy
 secrets in the dashboard/Wrangler secret flow — never in code, chat, or
 the browser.
 
-Known limitation (verified 8 Dec 2026): the Terminal 3 SDK loads its
+Known limitation (verified 8 Dec 2026, re-checked 9 Dec 2026): the Terminal 3 SDK loads its
 WASM component via dynamic `WebAssembly.compile`, which Cloudflare Workers
 disallows ("Wasm code generation disallowed by embedder"), so on Workers
 health reports `stage:wasm-load` and the app stays in honest local-preview
@@ -149,7 +156,10 @@ random), `T3N_ENV=sandbox`, and `PRIVCHECK_LEDGER_MODE=memory` (Vercel has
 no durable project filesystem, so the ledger is memory-ephemeral there).
 Deploy and check `/api/health`: only claim `t3Live: true` if health
 actually reports it — SDK WASM asset tracing in serverless functions is
-unverified for this app, so Docker/Node remains the proven live path.
+unverified for this app, and the Docker/Node path is likewise prepared
+but **not yet proven live**. Step-by-step manual instructions and the
+full `t3Live:true` verification checklist are in
+[docs/DEPLOY-VERCEL-DOCKER.md](./docs/DEPLOY-VERCEL-DOCKER.md).
 
 ## Remaining manual steps before submission
 
@@ -161,9 +171,14 @@ unverified for this app, so Docker/Node remains the proven live path.
    credit-spending call is measured end to end. Collect genuine traction
    without claiming unique user DIDs (live checks bind to the one service
    DID; preview pseudonyms are not Terminal 3 identities).
-3. Record the demo video (live session, redaction, scoring, audit-chain
-   verification) and deploy a public URL for judges.
-4. Submit on DoraHacks before 24 Dec 2026, 22:59 WIB.
+3. Record the demo video from the real deployment, stating on camera
+   whether the session shown is live sandbox or local-preview
+   ([docs/DEMO-SCRIPT.md](./docs/DEMO-SCRIPT.md)), and deploy a public
+   URL for judges.
+4. Complete [docs/SUBMISSION-EVIDENCE-CHECKLIST.md](./docs/SUBMISSION-EVIDENCE-CHECKLIST.md)
+   and submit on DoraHacks before 24 Dec 2026, 22:59 WIB. Note: the CI
+   workflow (`.github/workflows/ci.yml`) exists locally but is not yet on
+   GitHub (GitHub App workflow permission), so no CI is claimed.
 
 ## Suggested GitHub About
 
