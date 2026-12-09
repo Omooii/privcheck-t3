@@ -9,13 +9,13 @@
 > Screenshot yang boleh dikirim ke Boone hanya hasil `/api/health`
 > (DID di sana sudah ter-mask).
 
-Status jujur saat dokumen ini ditulis (9 Dec 2026): demo Cloudflare Workers
-https://privcheck-t3.art33759.workers.dev/api/health masih
-`t3Live:false`, `t3Mode:"local-preview"`, `stage:wasm-load`,
-`ledgerPersistence:"memory-ephemeral"`. Live Terminal 3 **belum terbukti**
-di host mana pun. Vercel dan Docker di bawah adalah jalur yang disiapkan,
-bukan hasil yang sudah terbukti — buktinya hanya `/api/health` setelah
-deploy.
+Status jujur (9 Dec 2026 malam): standalone Workers masih
+`t3Live:false` local-preview. Live Terminal 3 **sudah terbukti di
+integrasi AgentPay** (https://agent-pay-mainnet.vercel.app/api/terminal3/status
+`t3Live:true` sandbox, snapshot kredit measured, konsumsi tidak
+diklaim; analisis PrivCheck di server AgentPay, bukan enclave, teks
+tidak dikirim ke Terminal 3). Deploy standalone di bawah sekarang
+**opsional**, bukan syarat submit.
 
 ## Environment variable yang tepat
 

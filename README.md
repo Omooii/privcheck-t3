@@ -18,10 +18,24 @@ Terminal 3 session is configured.
 
 ## Honest status
 
-- **Live Terminal 3 is not yet proven in this repo.** The server can
-  authenticate with `@terminal3/t3n-sdk` when the account owner sets
-  `T3N_API_KEY` in the deployment environment, but no live run, credit
-  consumption, or dashboard traction has been verified yet.
+- **Live Terminal 3 is proven in the AgentPay integration, not in this
+  standalone repo.** Verified 9 Dec 2026 (evening WIB):
+  `GET https://agent-pay-mainnet.vercel.app/health` →
+  `privcheck:"supporting-demo"`, `payments_enabled:false`;
+  `GET /api/terminal3/status` → `t3Live:true`,
+  `t3Mode:"t3-live-sandbox"`, credit snapshot
+  `credits.status:"measured"` (source `getBalance+getUsage`),
+  `consumption:"not-claimed"`. A dummy `POST /api/privcheck/analyze`
+  returned redacted text, `stored:false`, `sent_to_terminal3:false`.
+  So: the Terminal 3 sandbox session and balance snapshot are live
+  inside AgentPay; the document analysis itself runs in the AgentPay
+  server function, **not** in a Terminal 3 enclave, and the text is
+  not sent to Terminal 3. No credit consumption, unique-DID traction,
+  or durable ledger is claimed.
+- **This standalone repo is still local-preview on Workers**
+  (`t3Live:false`, `stage:wasm-load`, memory-ephemeral ledger). Its
+  audit chain / analytics features exist only here, not in the live
+  AgentPay integration; do not present them as live AgentPay evidence.
 - **Local-preview mode** (no key configured) issues deterministic preview
   pseudonyms (`did:t3n:preview-…`). These are **not** Terminal 3 identities,
   earn **no** live credits, and are always labeled `local-preview` in the UI,
@@ -157,24 +171,21 @@ no durable project filesystem, so the ledger is memory-ephemeral there).
 Deploy and check `/api/health`: only claim `t3Live: true` if health
 actually reports it — SDK WASM asset tracing in serverless functions is
 unverified for this app, and the Docker/Node path is likewise prepared
-but **not yet proven live**. Step-by-step manual instructions and the
+but this standalone app is **not yet proven live**. Step-by-step manual instructions and the
 full `t3Live:true` verification checklist are in
 [docs/DEPLOY-VERCEL-DOCKER.md](./docs/DEPLOY-VERCEL-DOCKER.md).
 
 ## Remaining manual steps before submission
 
-1. Account owner sets `T3N_API_KEY` in the deployment secret store and
-   verifies one live sandbox session end to end (health shows
-   `t3Live: true` with the expected DID).
-2. Confirm the getBalance/getUsage snapshot reads `status: "measured"` on
-   the live host; only report credits consumed by PrivCheck if a future
-   credit-spending call is measured end to end. Collect genuine traction
-   without claiming unique user DIDs (live checks bind to the one service
-   DID; preview pseudonyms are not Terminal 3 identities).
-3. Record the demo video from the real deployment, stating on camera
-   whether the session shown is live sandbox or local-preview
-   ([docs/DEMO-SCRIPT.md](./docs/DEMO-SCRIPT.md)), and deploy a public
-   URL for judges.
+1. ~~Live sandbox session~~ — proven in the AgentPay integration
+   (see Honest status). Standalone live deploy is optional, not a
+   submission blocker; if done, verify `t3Live:true` on its own
+   `/api/health` before claiming it.
+2. Only report credits consumed if a future credit-spending call is
+   measured end to end (delta charge entry). No unique-DID traction
+   claim (one service DID; preview pseudonyms are not identities).
+3. Record/approve the demo video from the real AgentPay deployment
+   ([docs/DEMO-SCRIPT.md](./docs/DEMO-SCRIPT.md)).
 4. Complete [docs/SUBMISSION-EVIDENCE-CHECKLIST.md](./docs/SUBMISSION-EVIDENCE-CHECKLIST.md)
    and submit on DoraHacks before 24 Dec 2026, 22:59 WIB. Note: the CI
    workflow (`.github/workflows/ci.yml`) exists locally but is not yet on

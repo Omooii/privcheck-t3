@@ -22,8 +22,14 @@ is not presented as a standalone traction product.
       `ledgerPersistence:"memory-ephemeral"` (checked 9 Dec 2026).
 - [x] `vercel.json` + `Dockerfile` prepared for the free Node path
       (see [DEPLOY-VERCEL-DOCKER.md](./DEPLOY-VERCEL-DOCKER.md)).
-- [ ] Live Terminal 3 session proven on a Node host (`t3Live:true`).
-      **Not yet proven anywhere.**
+- [x] Live Terminal 3 session proven **in the AgentPay integration**
+      (9 Dec 2026 evening WIB): `/health` privcheck supporting-demo,
+      `/api/terminal3/status` `t3Live:true` sandbox, credit snapshot
+      measured / consumption not-claimed, dummy analyze redacted with
+      `stored:false`, `sent_to_terminal3:false`, Pi payments inactive.
+- [ ] Live session in this standalone repo — **not proven**
+      (Workers local-preview). Optional; never claim it from the
+      AgentPay evidence.
 - [ ] CI workflow on GitHub. `.github/workflows/ci.yml` exists locally
       but could not be pushed (GitHub App workflow permission). Do not
       claim CI until it is visible and green on GitHub.
@@ -71,11 +77,11 @@ is not presented as a standalone traction product.
 
 ## Blockers / open items
 
-1. Tatang manually deploys to Vercel (free) and sets the four env vars
-   himself; agent does not deploy or handle secrets.
-2. Vercel serverless WASM tracing for `@terminal3/t3n-sdk` is unverified;
-   if health shows a `stage:…` failure, fall back to Docker/Node —
-   no paid host without a separate decision.
+1. Standalone Vercel deploy failed at repo clone (GitHub App binding);
+   workaround = PrivCheck integrated into AgentPay (live). Standalone
+   deploy is no longer a blocker.
+2. No measured credit consumption, no unique-DID traction, no durable
+   ledger — submit honestly without those claims.
 3. CI workflow push blocked by GitHub App workflow permission; optional
    manual add via GitHub web UI by Tatang, otherwise submit without CI
    claims.

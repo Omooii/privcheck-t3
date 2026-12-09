@@ -1,60 +1,58 @@
-# PrivCheck — demo script (supporting demo for AgentPay)
+# PrivCheck — demo script (supporting demo inside AgentPay)
 
-Format: Tatang presenter inset + real screen, simple English narration in
+Format: Tatang presenter inset + real screen, simple English narration,
 short takes, Indonesian meaning under each line. No fake lip-sync.
-Record only from the real deployment, and say on camera which mode is
-shown. **Pick exactly one opening line** after checking `/api/health`:
-
-- If `t3Live:true` → use the **LIVE** lines.
-- If `t3Live:false` → use the **PREVIEW** lines. Never mix them.
-
-Length target: 60–90 seconds.
+Length: 60–90 seconds. Record from the **live AgentPay deployment**
+(https://agent-pay-mainnet.vercel.app), not the standalone Workers
+local-preview. Check `/health` and `/api/terminal3/status` right
+before recording; if `t3Live` is not `true`, stop and fix the script.
 
 ## Script
 
-**1. Framing (0:00–0:10)** — AgentPay title/repo on screen.
-> "AgentPay is our main product. PrivCheck is a supporting demo."
-> *AgentPay produk utama kami. PrivCheck adalah demo pendukung.*
-> "It checks private documents before an agent uses them."
-> *PrivCheck memeriksa dokumen pribadi sebelum dipakai agent.*
+**1. Framing (0:00–0:12)** — AgentPay home / title.
+> "AgentPay is our main product."
+> *AgentPay adalah produk utama kami.*
+> "PrivCheck is a supporting demo inside AgentPay."
+> *PrivCheck adalah demo pendukung di dalam AgentPay.*
 
-**2. Session (0:10–0:25)** — open the public URL, click connect.
-> LIVE: "This is a live Terminal 3 sandbox session. One service DID, shown masked."
-> *Ini sesi live Terminal 3 sandbox. Satu DID layanan, ditampilkan ter-mask.*
-> PREVIEW: "This is local-preview mode. It is not a live Terminal 3 identity."
-> *Ini mode local-preview. Ini bukan identitas live Terminal 3.*
+**2. Live Terminal 3 session (0:12–0:30)** — show
+`/api/terminal3/status` (`t3Live:true`, sandbox, payments inactive).
+> "Terminal 3 sandbox session is live on the server."
+> *Sesi sandbox Terminal 3 live di server.*
+> "Credit snapshot is measured. Consumption is not claimed."
+> *Snapshot kredit terukur. Konsumsi tidak diklaim.*
+> "Pi payments are still inactive."
+> *Pembayaran Pi masih belum aktif.*
 
-**3. Check a dummy document (0:25–0:50)** — paste the built-in sample
-(dummy data only, never a real document), run the check.
-> "Emails, phone numbers, and secrets are masked first."
-> *Email, nomor telepon, dan secret di-mask lebih dulu.*
-> "Then a simple rule-based score gives clear fixes. No AI model is called."
-> *Lalu skor berbasis aturan memberi perbaikan yang jelas. Tidak ada model AI yang dipanggil.*
-> "Raw text is not stored."
-> *Teks asli tidak disimpan.*
+**3. Dummy document check (0:30–0:55)** — PrivCheck card, built-in
+dummy sample only, run check.
+> "We check a dummy document. No real private data."
+> *Kami memeriksa dokumen dummy. Bukan data pribadi asli.*
+> "Email and phone number are masked first."
+> *Email dan nomor telepon di-mask lebih dulu.*
+> "Scoring is simple rules. No AI model is called."
+> *Skor memakai aturan sederhana. Tidak ada model AI.*
 
-**4. Audit proof (0:50–1:10)** — show result panel, then
-`/api/audit/verify` and `/api/analytics`.
-> "Every check enters a SHA-256 audit chain. Here, the chain is valid."
-> *Setiap pemeriksaan masuk rantai audit SHA-256. Di sini rantainya valid.*
-> "Credits used by PrivCheck: zero. We do not fake traction."
-> *Kredit yang dipakai PrivCheck: nol. Kami tidak memalsukan traction.*
+**4. Honest limits (0:55–1:15)** — result panel.
+> "Analysis runs on our server, not in Terminal 3 enclave."
+> *Analisis berjalan di server kami, bukan di enclave Terminal 3.*
+> "Text is not stored and not sent to Terminal 3."
+> *Teks tidak disimpan dan tidak dikirim ke Terminal 3.*
+> "Redaction is best effort, not a guarantee."
+> *Redaksi adalah upaya terbaik, bukan jaminan.*
 
-**5. Close (1:10–1:25)** — repo + health URL on screen.
-> "PrivCheck supports AgentPay with private, verifiable checks."
-> *PrivCheck mendukung AgentPay dengan pemeriksaan yang privat dan terverifikasi.*
-> "Code and honest status are in the GitHub repo."
-> *Kode dan status jujurnya ada di repo GitHub.*
+**5. Close (1:15–1:30)** — repo + live URL.
+> "AgentPay first. PrivCheck supports it with private checks."
+> *AgentPay yang utama. PrivCheck mendukung dengan pemeriksaan privat.*
 
 ## Recording checklist
 
-- [ ] `/api/health` checked right before recording; LIVE/PREVIEW lines
-      match it.
-- [ ] Dummy document only; no real PII, no env-var screen, no API key
-      anywhere on screen.
-- [ ] Masked DID only; never show a full DID or secret.
-- [ ] Numbers spoken match the screen (`liveT3CreditsUsed` 0,
-      `serviceDidCount` as shown, ledger persistence named if analytics
-      is shown: memory-ephemeral on Vercel/Workers).
-- [ ] Captions match narration; no "unique users", "credits consumed",
-      or "AI scoring" wording.
+- [ ] `/health` = `privcheck:"supporting-demo"`, payments inactive.
+- [ ] `/api/terminal3/status` = `t3Live:true`, credits measured /
+      consumption not-claimed.
+- [ ] Dummy document only; no real PII, no env screen, no API key,
+      no full DID on screen.
+- [ ] Never say: credits consumed, unique users/DIDs, enclave
+      analysis, AI scoring, guaranteed redaction, live Pi payments.
+- [ ] Standalone audit-chain/analytics are NOT shown as live AgentPay
+      evidence (they exist only in the standalone local-preview repo).
