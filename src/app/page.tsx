@@ -2,25 +2,39 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+interface CreditSnapshot {
+  status: "measured" | "unavailable" | "not-live";
+  availableBaseUnits: number | null;
+  reservedBaseUnits: number | null;
+  creditExhausted: boolean | null;
+  usageEntriesSampled: number | null;
+  chargeEntriesSampled: number | null;
+  sampledAt: string | null;
+  note: string;
+}
+
 interface HealthInfo {
   ok: boolean;
   t3Live: boolean;
   t3Mode: string;
   t3Did: string | null;
+  credits?: CreditSnapshot;
   note: string;
 }
 
 interface AnalyticsData {
   totals: {
-    uniqueDidCount: number;
+    serviceDidCount: number;
+    previewPseudonymCount: number;
     liveT3CreditsConsumed: number;
     localPreviewRuns: number;
     documentsAnalyzed: number;
     totalPiiRedacted: number;
   };
   chainValid: boolean;
-  uniqueDids: Array<{
+  identityRecords: Array<{
     did: string;
+    kind: string;
     mode: string;
     lastSeen: string;
     liveT3CreditsConsumed: number;
@@ -195,6 +209,12 @@ export default function HomePage() {
           <span className={`tag ${health?.t3Live ? "live" : "preview"}`}>
             {health?.t3Live ? `T3 SDK: LIVE (${health.t3Mode})` : "T3 SDK: Local Preview Mode (set T3N_API_KEY for live credits)"}
           </span>
+          {health?.credits?.status === "measured" && (
+            <span className="tag">
+              Service credit balance snapshot: {health.credits.availableBaseUnits} base units available
+              {health.credits.creditExhausted ? " (exhausted)" : ""} — account snapshot, not PrivCheck consumption
+            </span>
+          )}
           <span className="tag">Terminal 3 Build+Scale Micro Grant</span>
           <span className="tag">Raw Text Not Stored · Redaction Best-Effort</span>
         </div>
@@ -202,7 +222,7 @@ export default function HomePage() {
 
       <section className="card">
         <h2>1. DID Session</h2>
-        <p>Connect before checking documents. With a live Terminal 3 session the proof binds to that DID; without one you get a local-preview pseudonym, which is not a Terminal 3 identity and earns no live credits.</p>
+        <p>Connect before checking documents. With a live Terminal 3 session the proof binds to this server's single service DID (shown masked; it is not a per-visitor DID); without one you get a local-preview pseudonym, which is not a Terminal 3 identity and earns no live credits.</p>
         <form onSubmit={handleConnectDid} className="grid2">
           <div>
             <label htmlFor="handle-input">Email, Handle, or Wallet Address</label>
@@ -221,7 +241,7 @@ export default function HomePage() {
         </form>
         {did && (
           <p className="ok-text mono">
-            Active DID: {did} ({didMode})
+            Active ID: {did} ({didMode})
           </p>
         )}
       </section>
@@ -359,8 +379,12 @@ export default function HomePage() {
           <>
             <div className="kpis">
               <div className="kpi">
-                <div className="label">Unique did:t3n Users</div>
-                <div className="val">{analytics.totals.uniqueDidCount}</div>
+                <div className="label">Live Service DID (server)</div>
+                <div className="val">{analytics.totals.serviceDidCount}</div>
+              </div>
+              <div className="kpi">
+                <div className="label">Preview Pseudonyms (not T3 IDs)</div>
+                <div className="val">{analytics.totals.previewPseudonymCount}</div>
               </div>
               <div className="kpi">
                 <div className="label">Verified Live T3 Credits Used</div>
@@ -387,7 +411,7 @@ export default function HomePage() {
                 <thead>
                   <tr>
                     <th>Time</th>
-                    <th>DID</th>
+                    <th>ID (masked)</th>
                     <th>Type</th>
                     <th>Score</th>
                     <th>PII Masked</th>

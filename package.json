@@ -1,13 +1,13 @@
 {
   "name": "privcheck-t3",
   "version": "1.0.0",
-  "description": "PrivCheck — private document & resume checker with best-effort PII redaction, deterministic scoring, Terminal 3 DID session support, and a SHA-256 audit chain. Local-preview runs never count as live credits.",
+  "description": "PrivCheck \u2014 private document & resume checker with best-effort PII redaction, deterministic scoring, Terminal 3 service-DID session support, and a SHA-256 audit chain. Local-preview runs never count as live credits.",
   "private": true,
   "license": "MIT",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
-    "start": "next start -p 3000",
+    "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/privcheck.test.mjs",
     "cf:build": "opennextjs-cloudflare build",

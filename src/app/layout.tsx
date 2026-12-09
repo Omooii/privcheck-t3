@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+// Dynamic rendering so Next.js stamps the per-request CSP nonce (see
+// src/middleware.ts) onto its inline bootstrap scripts; a prerendered
+// static page would ship nonce-less inline scripts that the CSP blocks.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "PrivCheck AI × Terminal 3 — Private Document & Resume Checker",
   description:

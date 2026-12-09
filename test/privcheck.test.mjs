@@ -9,8 +9,11 @@ const root = new URL("..", import.meta.url).pathname;
 const distDir = join(root, ".test-dist");
 
 rmSync(distDir, { recursive: true, force: true });
-execFileSync("npx", [
-  "tsc",
+// Use the locally installed TypeScript compiler directly — never `npx tsc`,
+// which can download a package from the registry at test time.
+const localTsc = join(root, "node_modules", "typescript", "bin", "tsc");
+execFileSync(process.execPath, [
+  localTsc,
   "--outDir",
   distDir,
   "--module",
@@ -24,19 +27,28 @@ execFileSync("npx", [
   join(root, "src/lib/piiRedactor.ts"),
   join(root, "src/lib/documentAnalyzer.ts"),
   join(root, "src/lib/t3Service.ts"),
+  join(root, "src/lib/rateLimit.ts"),
 ]);
 
 const { redactPii } = await import(join(distDir, "piiRedactor.js"));
 const { analyzeDocument } = await import(join(distDir, "documentAnalyzer.js"));
 const {
   createEmptyLedger,
+  createIncrementalChainVerifier,
   derivePreviewDid,
+  enqueueLedgerAppend,
+  fetchCreditSnapshot,
   getLedgerPersistence,
   loadLedger,
+  maskDid,
   normalizeT3PrivateKey,
+  PreviewSaltNotConfiguredError,
   processAndRecordAnalysis,
   verifyAuditChain,
 } = await import(join(distDir, "t3Service.js"));
+const { checkRateLimit, resetRateLimitsForTests } = await import(
+  join(distDir, "rateLimit.js")
+);
 
 test("redactPii masks email, phone, address, ID, and secret keys", () => {
   const sample =
@@ -86,7 +98,12 @@ test("processAndRecordAnalysis keeps live T3 credits separate from local preview
     ledgerOverride: ledger,
   });
 
-  assert.equal(ledger.totals.uniqueDidCount, 2);
+  // Metrics never claim unique user DIDs: one preview pseudonym + the
+  // single live service DID are counted separately.
+  assert.equal(ledger.totals.previewPseudonymCount, 1);
+  assert.equal(ledger.totals.serviceDidCount, 1);
+  assert.equal(ledger.identityRecords[did1].kind, "preview-pseudonym");
+  assert.equal(ledger.identityRecords[did2].kind, "service-did");
   assert.equal(ledger.totals.localPreviewRuns, 1);
   // A live session alone does not prove a credit was spent: claim 0 until
   // consumption is measured via the SDK usage/balance reads.
@@ -135,4 +152,141 @@ test("memory ledger mode supports serverless runtimes without claiming persisten
   assert.equal(getLedgerPersistence(), "memory-ephemeral");
   assert.equal(loadLedger().totals.documentsAnalyzed, 1);
   assert.equal(verifyAuditChain(loadLedger().auditEvents), true);
+});
+
+test("derivePreviewDid fails closed in production without a server salt", () => {
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevSalt = process.env.PRIVCHECK_PREVIEW_SALT;
+  try {
+    process.env.NODE_ENV = "production";
+    delete process.env.PRIVCHECK_PREVIEW_SALT;
+    assert.throws(() => derivePreviewDid("alice@example.com"), PreviewSaltNotConfiguredError);
+    process.env.PRIVCHECK_PREVIEW_SALT = "too-short";
+    assert.throws(() => derivePreviewDid("alice@example.com"), PreviewSaltNotConfiguredError);
+    process.env.PRIVCHECK_PREVIEW_SALT = "a-long-random-server-salt-value";
+    assert.match(derivePreviewDid("alice@example.com"), /^did:t3n:preview-[a-f0-9]{32}$/);
+  } finally {
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevSalt === undefined) delete process.env.PRIVCHECK_PREVIEW_SALT;
+    else process.env.PRIVCHECK_PREVIEW_SALT = prevSalt;
+  }
+});
+
+test("maskDid never returns a full DID or pseudonym", () => {
+  const preview = derivePreviewDid("mask@example.com");
+  const maskedPreview = maskDid(preview);
+  assert.notEqual(maskedPreview, preview);
+  assert.equal(maskedPreview.includes(preview.slice(-12)), false);
+  const live = "did:t3n:0123456789abcdef0123456789abcdef";
+  const maskedLive = maskDid(live);
+  assert.notEqual(maskedLive, live);
+  assert.equal(maskedLive.includes("0123456789abcdef0123"), false);
+  assert.equal(maskDid(null), null);
+});
+
+test("rate limiter allows up to the limit then rejects with retry-after", () => {
+  resetRateLimitsForTests();
+  const t0 = 1_000_000;
+  assert.equal(checkRateLimit("analyze:1.2.3.4", 3, 60_000, t0).allowed, true);
+  assert.equal(checkRateLimit("analyze:1.2.3.4", 3, 60_000, t0 + 1).allowed, true);
+  assert.equal(checkRateLimit("analyze:1.2.3.4", 3, 60_000, t0 + 2).allowed, true);
+  const blocked = checkRateLimit("analyze:1.2.3.4", 3, 60_000, t0 + 3);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfterSeconds >= 1);
+  // A different client and a later window are unaffected.
+  assert.equal(checkRateLimit("analyze:5.6.7.8", 3, 60_000, t0 + 3).allowed, true);
+  assert.equal(checkRateLimit("analyze:1.2.3.4", 3, 60_000, t0 + 60_001).allowed, true);
+});
+
+test("fetchCreditSnapshot exposes only safe aggregates from getBalance/getUsage", async () => {
+  const fakeClient = {
+    getBalance: async () => ({
+      available: 12345,
+      reserved: 100,
+      last_settled_seq_no: 999,
+      version: 3,
+      credit_exhausted: false,
+    }),
+    getUsage: async () => ({
+      balance: { available: 1, reserved: 0, credit_exhausted: false },
+      entries: [
+        { kind: "charge", amount: 50, counterparty: "did:t3n:secret", note: "private" },
+        { kind: "mint", amount: 1000, counterparty: null, note: null },
+        { kind: "charge", amount: 25, counterparty: null, note: null },
+      ],
+    }),
+  };
+  const snap = await fetchCreditSnapshot(fakeClient);
+  assert.equal(snap.status, "measured");
+  assert.equal(snap.availableBaseUnits, 12345);
+  assert.equal(snap.reservedBaseUnits, 100);
+  assert.equal(snap.creditExhausted, false);
+  assert.equal(snap.usageEntriesSampled, 3);
+  assert.equal(snap.chargeEntriesSampled, 2);
+  const serialized = JSON.stringify(snap);
+  assert.equal(serialized.includes("secret"), false);
+  assert.equal(serialized.includes("private"), false);
+  assert.equal(serialized.includes("999"), false);
+
+  const failing = await fetchCreditSnapshot({
+    getBalance: async () => {
+      throw new Error("boom");
+    },
+  });
+  assert.equal(failing.status, "unavailable");
+  assert.equal(failing.availableBaseUnits, null);
+
+  const unsupported = await fetchCreditSnapshot({});
+  assert.equal(unsupported.status, "unavailable");
+});
+
+test("ledger append queue serializes concurrent appends without forking the chain", async () => {
+  const ledger = createEmptyLedger();
+  const did = derivePreviewDid("queue@example.com");
+  const session = { live: false, mode: "local-preview", did: null, address: null, reason: "local" };
+  await Promise.all(
+    Array.from({ length: 10 }, (_, i) =>
+      enqueueLedgerAppend(() =>
+        processAndRecordAnalysis({
+          did,
+          text: `Experience: Engineer ${i}. Built TypeScript service reducing latency by 30% for 1000 users. Skills: TypeScript, Node.`,
+          docType: "resume",
+          t3Session: session,
+          ledgerOverride: ledger,
+        })
+      )
+    )
+  );
+  assert.equal(ledger.auditEvents.length, 10);
+  assert.equal(ledger.totals.documentsAnalyzed, 10);
+  assert.equal(verifyAuditChain(ledger.auditEvents), true);
+});
+
+test("incremental chain verifier checks only the appended tail after a full pass", () => {
+  const ledger = createEmptyLedger();
+  const did = derivePreviewDid("incremental@example.com");
+  const session = { live: false, mode: "local-preview", did: null, address: null, reason: "local" };
+  const add = (i) =>
+    processAndRecordAnalysis({
+      did,
+      text: `Experience: Engineer ${i}. Built TypeScript service reducing latency by 30% for 1000 users. Skills: TypeScript, Node.`,
+      docType: "resume",
+      t3Session: session,
+      ledgerOverride: ledger,
+    });
+  add(1);
+  add(2);
+  const verifier = createIncrementalChainVerifier();
+  assert.deepEqual(verifier.verify(ledger.auditEvents), {
+    chainValid: true,
+    verification: "full",
+    verifiedEventCount: 2,
+  });
+  add(3);
+  // Tampering with a not-yet-verified tail event is caught incrementally.
+  ledger.auditEvents[2].score = 1;
+  const tampered = verifier.verify(ledger.auditEvents);
+  assert.equal(tampered.chainValid, false);
+  assert.equal(tampered.verification, "incremental");
 });

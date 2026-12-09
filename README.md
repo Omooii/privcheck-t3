@@ -21,8 +21,20 @@ Terminal 3 session is configured.
   API, and audit events.
 - **Credits are never fabricated.** Authenticating a session does not by
   itself prove a credit was spent, and this app makes no credit-spending SDK
-  call per analysis, so verified live credits are reported as `0` until
-  consumption is measured through the SDK usage/balance reads.
+  call per analysis, so credits proven consumed by PrivCheck analyses are
+  reported as `0`. When a live session exists, the server also reads a
+  **service-account balance snapshot** via the SDK `getBalance()` /
+  `getUsage()` reads (present on the authenticated client in
+  `@terminal3/t3n-sdk` 5.45.0) and exposes only safe aggregates (available /
+  reserved base units, exhausted flag, sampled entry counts — never usage
+  entries, counterparties, or notes). A balance snapshot does **not**
+  attribute consumption to this app.
+- **One service DID, not unique user DIDs.** A live session authenticates
+  the single server-side service DID from the account owner's key; every
+  visitor's check binds to that same DID. Metrics therefore report
+  `serviceDidCount` (normally 0 or 1) separately from
+  `previewPseudonymCount` (local-preview pseudonyms, not Terminal 3
+  identities), and public outputs mask DIDs/pseudonyms.
 - **Scoring is deterministic and rule-based.** No external AI/LLM model is
   called; document text never leaves this server.
 - **PII redaction is best-effort pattern matching**, not a guarantee. Raw
@@ -49,11 +61,25 @@ Terminal 3 session is configured.
   quantified metrics, action verbs, skills, or contract clauses
   (0–100 score + grade + actionable fixes), in English and Indonesian cues.
 - **Traction & audit telemetry (`GET /api/analytics`,
-  `GET /api/audit/verify`, `GET /api/health`)** — unique DID/preview users,
-  verified live credits (separate from local-preview runs), PII items
-  redacted, and full SHA-256 chain verification. The ledger is written
-  atomically; a corrupt ledger fails loudly instead of silently resetting
-  the chain.
+  `GET /api/audit/verify`, `GET /api/health`)** — service-DID count vs
+  preview-pseudonym count, credits proven consumed by analyses (separate
+  from local-preview runs and from the balance snapshot), PII items
+  redacted, masked identity records / recent events with pagination
+  (`recordsLimit`/`recordsOffset`, `eventsLimit`/`eventsOffset`, max 100),
+  and SHA-256 chain verification (analytics: incremental tail check after
+  a full pass; `/api/audit/verify`: always full). Ledger appends are
+  serialized through a queue and written atomically via a unique tmp file;
+  a corrupt ledger fails loudly instead of silently resetting the chain.
+- **Abuse controls** — per-instance fixed-window rate limits on
+  `POST /api/analyze` (30/min) and `POST /api/t3/session` (20/min) with
+  `429` + `Retry-After`; session initialization is deduplicated with an
+  in-flight promise and cached with a TTL (live 5 min, failed 60 s).
+  Preview pseudonyms **fail closed in production** without a server-only
+  `PRIVCHECK_PREVIEW_SALT` (≥16 chars) — there is no static fallback.
+- **Content-Security-Policy** — per-request nonce CSP (`script-src 'self'
+  'nonce-…' 'strict-dynamic'`, no `unsafe-inline`/`unsafe-eval` scripts in
+  production; `style-src 'unsafe-inline'` for inline style attributes),
+  verified against the production build's nonce-stamped HTML.
 
 ## Quick start
 
@@ -101,22 +127,40 @@ ledger is explicitly **memory-ephemeral** there: analytics/audit data can
 reset when the isolate restarts and must not be presented as durable
 traction. Health/analytics expose `ledgerPersistence` so this is visible.
 
-### Docker / persistent host
+### Docker / persistent Node host (live-session path)
 
-Deploy with the included `Dockerfile` with a persistent volume mounted at
-`/app/data` when durable ledger storage is required. Set `T3N_API_KEY`
-only in the host's secret environment and set a long random
-`PRIVCHECK_PREVIEW_SALT`. `.dockerignore` keeps `.env` files,
-`node_modules`, and local data out of the image; the container runs as the
-non-root `node` user.
+The live Terminal 3 session needs a Node.js host (Workers blocks the SDK's
+dynamic WASM compilation). Deploy with the included `Dockerfile` with a
+persistent volume mounted at `/app/data` when durable ledger storage is
+required. Set `T3N_API_KEY` only in the host's secret environment, set a
+long random `PRIVCHECK_PREVIEW_SALT` (required in production), and
+`T3N_ENV=sandbox`. `.dockerignore` keeps `.env` files, `node_modules`, and
+local data out of the image; the container runs as the non-root `node`
+user, respects an injected `PORT`, and has a healthcheck on `/api/health`.
+Verify `t3Live: true` on `/api/health` after deploy — do not claim live
+credits/traction before that check passes.
+
+### Vercel (free Node serverless, prepared — not yet verified live)
+
+`vercel.json` pins the Next.js framework build. Import this repository in
+Vercel, then set environment variables in the Vercel dashboard (never in
+code/chat): `T3N_API_KEY` (secret), `PRIVCHECK_PREVIEW_SALT` (secret, long
+random), `T3N_ENV=sandbox`, and `PRIVCHECK_LEDGER_MODE=memory` (Vercel has
+no durable project filesystem, so the ledger is memory-ephemeral there).
+Deploy and check `/api/health`: only claim `t3Live: true` if health
+actually reports it — SDK WASM asset tracing in serverless functions is
+unverified for this app, so Docker/Node remains the proven live path.
 
 ## Remaining manual steps before submission
 
 1. Account owner sets `T3N_API_KEY` in the deployment secret store and
    verifies one live sandbox session end to end (health shows
    `t3Live: true` with the expected DID).
-2. Measure real credit consumption via the SDK usage/balance reads and only
-   then report live credits; collect genuine unique-DID traction.
+2. Confirm the getBalance/getUsage snapshot reads `status: "measured"` on
+   the live host; only report credits consumed by PrivCheck if a future
+   credit-spending call is measured end to end. Collect genuine traction
+   without claiming unique user DIDs (live checks bind to the one service
+   DID; preview pseudonyms are not Terminal 3 identities).
 3. Record the demo video (live session, redaction, scoring, audit-chain
    verification) and deploy a public URL for judges.
 4. Submit on DoraHacks before 24 Dec 2026, 22:59 WIB.
